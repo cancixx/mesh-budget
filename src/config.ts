@@ -8,6 +8,7 @@ export const DEFAULT_CONFIG: BudgetConfig = {
   mesh: {
     max_triangles: 15000,
     max_pivot_offset: 0.01,
+    lod_required_above_tris: 5000,
   },
   texture: {
     require_power_of_two: true,
@@ -24,6 +25,7 @@ export const DEFAULT_CONFIG: BudgetConfig = {
 export interface ConfigOverrides {
   maxTris?: number;
   maxPivotOffset?: number;
+  lodRequiredAboveTris?: number;
   pow2?: boolean;
   maxTexVramMb?: number;
   maxVramMb?: number;
@@ -144,6 +146,9 @@ export function loadConfig(options: {
     if (toml.mesh) {
       if (typeof toml.mesh.max_triangles === 'number') config.mesh.max_triangles = toml.mesh.max_triangles;
       if (typeof toml.mesh.max_pivot_offset === 'number') config.mesh.max_pivot_offset = toml.mesh.max_pivot_offset;
+      if (typeof toml.mesh.lod_required_above_tris === 'number') {
+        config.mesh.lod_required_above_tris = toml.mesh.lod_required_above_tris;
+      }
     }
     if (toml.texture) {
       if (typeof toml.texture.require_power_of_two === 'boolean') {
@@ -167,6 +172,9 @@ export function loadConfig(options: {
   if (ov) {
     if (ov.maxTris !== undefined) config.mesh.max_triangles = ov.maxTris;
     if (ov.maxPivotOffset !== undefined) config.mesh.max_pivot_offset = ov.maxPivotOffset;
+    if (ov.lodRequiredAboveTris !== undefined) {
+      config.mesh.lod_required_above_tris = ov.lodRequiredAboveTris;
+    }
     if (ov.pow2 !== undefined) config.texture.require_power_of_two = ov.pow2;
     if (ov.maxTexVramMb !== undefined) config.texture.max_vram_mb_per_asset = ov.maxTexVramMb;
     if (ov.maxVramMb !== undefined) config.texture.max_total_vram_mb = ov.maxVramMb;
@@ -217,6 +225,9 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
         break;
       case '--max-pivot-offset':
         overrides.maxPivotOffset = parseNumberFlag(arg, argv[++idx]);
+        break;
+      case '--lod-required-above-tris':
+        overrides.lodRequiredAboveTris = parseNumberFlag(arg, argv[++idx]);
         break;
       case '--pow2':
         overrides.pow2 = true;

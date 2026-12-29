@@ -269,9 +269,11 @@ describe('GLB & GLTF parser', () => {
     const report = lintGltfBuffer('characters/hero.glb', glb, true, DEFAULT_CONFIG);
     assert.equal(report.status, 'fail');
     assert.equal(report.metrics.triangles, 24812);
-    assert.equal(report.findings.length, 2);
+    assert.equal(report.metrics.lodMissing, true);
+    assert.equal(report.findings.length, 3);
     assert.equal(report.findings[0].rule, 'mesh/triangle-budget');
     assert.equal(report.findings[1].rule, 'mesh/pivot-offset');
+    assert.equal(report.findings[2].rule, 'mesh/missing-lod');
     assert.match(report.findings[1].message, /\(0\.00, 1\.42, 0\.00\)/);
   });
 
@@ -317,6 +319,122 @@ describe('GLB & GLTF parser', () => {
     assert.equal(report.status, 'fail');
     assert.ok(report.findings.some((f) => f.rule === 'tex/non-power-of-two'));
     assert.ok(report.findings.some((f) => f.rule === 'tex/vram-budget'));
+  });
+
+  it('missing-lod: low-poly mesh (below threshold) passes without LOD', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Crate', mesh: 0 }],
+      meshes: [{ primitives: [{ indices: 0 }] }],
+      accessors: [{ count: 4500 * 3 }],
+    });
+    const report = lintGltfBuffer('props/crate.glb', glb, true, DEFAULT_CONFIG);
+    assert.equal(report.status, 'pass');
+    assert.equal(report.metrics.lodMissing, undefined);
+    assert.equal(
+      report.findings.some((f) => f.rule === 'mesh/missing-lod'),
+      false,
+    );
+  });
+
+  it('missing-lod: high-poly mesh without LOD sibling or MSFT_lod fails', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Hero', mesh: 0 }],
+      meshes: [{ primitives: [{ indices: 0 }] }],
+      accessors: [{ count: 6000 * 3 }],
+    });
+    const report = lintGltfBuffer('characters/hero.glb', glb, true, DEFAULT_CONFIG);
+    assert.equal(report.status, 'fail');
+    assert.equal(report.metrics.lodMissing, true);
+    assert.ok(report.findings.some((f) => f.rule === 'mesh/missing-lod'));
+    assert.match(report.findings.find((f) => f.rule === 'mesh/missing-lod')!.message, /6,000 tris/);
+  });
+
+  it('missing-lod: high-poly mesh with sibling _LOD1.glb passes', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Hero', mesh: 0 }],
+      meshes: [{ primitives: [{ indices: 0 }] }],
+      accessors: [{ count: 6000 * 3 }],
+    });
+    const report = lintGltfBuffer('characters/hero.glb', glb, true, DEFAULT_CONFIG, [
+      'hero_LOD1.glb',
+    ]);
+    assert.equal(report.status, 'pass');
+    assert.equal(report.metrics.lodMissing, false);
+    assert.equal(
+      report.findings.some((f) => f.rule === 'mesh/missing-lod'),
+      false,
+    );
+  });
+
+  it('missing-lod: high-poly mesh with sibling _lod1.glb (lowercase) passes', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Hero', mesh: 0 }],
+      meshes: [{ primitives: [{ indices: 0 }] }],
+      accessors: [{ count: 6000 * 3 }],
+    });
+    const report = lintGltfBuffer('characters/hero.glb', glb, true, DEFAULT_CONFIG, [
+      'hero_lod1.gltf',
+    ]);
+    assert.equal(report.status, 'pass');
+    assert.equal(report.metrics.lodMissing, false);
+  });
+
+  it('missing-lod: high-poly mesh with MSFT_lod extension passes', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      extensionsUsed: ['MSFT_lod'],
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Hero', mesh: 0 }],
+      meshes: [{ primitives: [{ indices: 0 }] }],
+      accessors: [{ count: 6000 * 3 }],
+    });
+    const report = lintGltfBuffer('characters/hero.glb', glb, true, DEFAULT_CONFIG);
+    assert.equal(report.status, 'pass');
+    assert.equal(report.metrics.lodMissing, false);
+  });
+
+  it('missing-lod: high-poly mesh with node-level MSFT_lod extension passes', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Hero', mesh: 0, extensions: { MSFT_lod: { ids: [1] } } }],
+      meshes: [{ primitives: [{ indices: 0 }] }],
+      accessors: [{ count: 6000 * 3 }],
+    });
+    const report = lintGltfBuffer('characters/hero.glb', glb, true, DEFAULT_CONFIG);
+    assert.equal(report.status, 'pass');
+    assert.equal(report.metrics.lodMissing, false);
+    assert.equal(
+      report.findings.some((f) => f.rule === 'mesh/missing-lod'),
+      false,
+    );
+  });
+
+  it('missing-lod: _LOD2.glb itself is skipped even when high-poly without LOD1 sibling', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Hero_LOD2', mesh: 0 }],
+      meshes: [{ primitives: [{ indices: 0 }] }],
+      accessors: [{ count: 9000 * 3 }],
+    });
+    const report = lintGltfBuffer('characters/hero_LOD2.glb', glb, true, DEFAULT_CONFIG, [
+      'hero.glb',
+    ]);
+    assert.equal(report.status, 'pass');
+    assert.equal(report.metrics.lodMissing, undefined);
+    assert.equal(
+      report.findings.some((f) => f.rule === 'mesh/missing-lod'),
+      false,
+    );
   });
 });
 

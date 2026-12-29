@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { VERSION } from './config.js';
 import { lintGltfBuffer } from './parsers/gltf.js';
 import { lintImageBuffer } from './parsers/image.js';
@@ -45,12 +45,17 @@ function collectFiles(rootDir: string): string[] {
   return results;
 }
 
-function lintSingleFile(absPath: string, relPath: string, config: BudgetConfig): AssetReport {
+function lintSingleFile(
+  absPath: string,
+  relPath: string,
+  config: BudgetConfig,
+  siblingFileNames: string[] = [],
+): AssetReport {
   const ext = extname(absPath).toLowerCase();
   const buf = readFileSync(absPath);
 
   if (ext === '.glb' || ext === '.gltf') {
-    return lintGltfBuffer(relPath, buf, ext === '.glb', config);
+    return lintGltfBuffer(relPath, buf, ext === '.glb', config, siblingFileNames);
   }
   if (ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp') {
     return lintImageBuffer(relPath, buf, config);
@@ -76,11 +81,22 @@ export function scanDirectory(targetPath: string, config: BudgetConfig): ScanRep
     throw new Error(`Target is neither a file nor directory: ${targetPath}`);
   }
 
+  // Index sibling basenames per directory so LOD rules can cross-reference
+  // files in the same folder (e.g. hero.glb <-> hero_LOD1.glb).
+  const filesByDir = new Map<string, string[]>();
+  for (const f of files) {
+    const dir = dirname(f.abs);
+    const list = filesByDir.get(dir) ?? [];
+    list.push(basename(f.abs));
+    filesByDir.set(dir, list);
+  }
+
   const assets: AssetReport[] = [];
   let totalVramMb = 0;
 
   for (const f of files) {
-    const report = lintSingleFile(f.abs, f.rel, config);
+    const siblings = filesByDir.get(dirname(f.abs)) ?? [];
+    const report = lintSingleFile(f.abs, f.rel, config, siblings.filter((s) => s !== basename(f.abs)));
     if (typeof report.metrics.vramMb === 'number') {
       totalVramMb += report.metrics.vramMb;
     }

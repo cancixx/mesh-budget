@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `mesh/missing-lod` rule: flags high-polygon meshes (triangles above `lod_required_above_tris`, default `5000`) that lack a sibling `_LOD1`/`_lod1` file in the same directory or an `MSFT_lod` extension (declared via `extensionsUsed` or attached to a node) in glTF JSON; skips `_LOD1`/`_LOD2`/`_LOD3` assets themselves
+- `mesh.lod_required_above_tris` config option and `--lod-required-above-tris` CLI flag
+
 ### Planned
 - Godot `.tscn`/`.tres` and Unity `.meta` import validation rules
 - SARIF and HTML report output formats for CI workflows

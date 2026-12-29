@@ -1,3 +1,4 @@
+import { basename, dirname, extname } from 'node:path';
 import type { AssetReport, BudgetConfig, Finding } from '../types.js';
 import { evaluateImageFindings, parseImageBuffer } from './image.js';
 
@@ -25,6 +26,7 @@ interface GltfNode {
   children?: number[];
   translation?: [number, number, number];
   matrix?: number[];
+  extensions?: Record<string, unknown>;
 }
 
 interface GltfScene {
@@ -52,6 +54,8 @@ interface GltfDocument {
   accessors?: GltfAccessor[];
   bufferViews?: GltfBufferView[];
   images?: GltfImage[];
+  extensionsUsed?: string[];
+  extensions?: Record<string, unknown>;
 }
 
 export interface GltfParsed {
@@ -61,6 +65,7 @@ export interface GltfParsed {
   worstPivotNodeName?: string;
   embeddedVramMb: number;
   embeddedImageFindings: Finding[];
+  hasMsftLod: boolean;
 }
 
 function extractGlbChunks(buf: Buffer): { json: GltfDocument; bin?: Buffer } {
@@ -238,6 +243,12 @@ export function parseGltfBuffer(
     }
   }
 
+  const usesMsftLodExtension =
+    Array.isArray(json.extensionsUsed) && json.extensionsUsed.includes('MSFT_lod');
+  const hasNodeMsftLod = (json.nodes ?? []).some(
+    (node) => node.extensions !== undefined && 'MSFT_lod' in node.extensions,
+  );
+
   return {
     triangles,
     worstPivot,
@@ -245,7 +256,26 @@ export function parseGltfBuffer(
     worstPivotNodeName,
     embeddedVramMb,
     embeddedImageFindings,
+    hasMsftLod: usesMsftLodExtension || hasNodeMsftLod,
   };
+}
+
+function isLodLevelFile(fileName: string): boolean {
+  const stem = fileName.replace(/\.[^.]*$/, '');
+  return /_lod[123]$/i.test(stem);
+}
+
+function lod1SiblingName(fileName: string): string {
+  const stem = fileName.replace(/\.[^.]*$/, '');
+  return `${stem}_lod1`;
+}
+
+function hasLod1Sibling(currentFileName: string, siblingNames: string[]): boolean {
+  const wanted = lod1SiblingName(currentFileName).toLowerCase();
+  return siblingNames.some((name) => {
+    const stem = basename(name).replace(/\.[^.]*$/, '');
+    return stem.toLowerCase() === wanted;
+  });
 }
 
 export function lintGltfBuffer(
@@ -253,10 +283,13 @@ export function lintGltfBuffer(
   buf: Buffer,
   isGlb: boolean,
   config: BudgetConfig,
+  siblingFileNames: string[] = [],
 ): AssetReport {
   try {
     const parsed = parseGltfBuffer(buf, isGlb, config);
     const findings: Finding[] = [];
+    const fileName = basename(relPath);
+    const selfIsLod = isLodLevelFile(fileName);
 
     if (parsed.triangles > config.mesh.max_triangles) {
       findings.push({
@@ -272,6 +305,19 @@ export function lintGltfBuffer(
         rule: 'mesh/pivot-offset',
         severity: 'fail',
         message: `root node offset (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}) exceeds max ${config.mesh.max_pivot_offset}m`,
+      });
+    }
+
+    if (
+      !selfIsLod &&
+      parsed.triangles > config.mesh.lod_required_above_tris &&
+      !hasLod1Sibling(fileName, siblingFileNames) &&
+      !parsed.hasMsftLod
+    ) {
+      findings.push({
+        rule: 'mesh/missing-lod',
+        severity: 'fail',
+        message: `${parsed.triangles.toLocaleString('en-US')} tris has no LOD1 sibling or MSFT_lod node`,
       });
     }
 
@@ -291,6 +337,9 @@ export function lintGltfBuffer(
         pivotOffset: Number(parsed.worstPivotOffset.toFixed(4)),
         pivot: parsed.worstPivot,
         ...(parsed.embeddedVramMb > 0 ? { vramMb: Number(parsed.embeddedVramMb.toFixed(4)) } : {}),
+        ...(!selfIsLod && parsed.triangles > config.mesh.lod_required_above_tris
+          ? { lodMissing: !hasLod1Sibling(fileName, siblingFileNames) && !parsed.hasMsftLod }
+          : {}),
       },
     };
   } catch (err) {

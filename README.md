@@ -102,6 +102,7 @@ mesh-budget check ./assets --format json
 
 | Rule ID | Target Formats | What It Checks |
 | :--- | :--- | :--- |
+| `mesh/missing-lod` | `.glb`, `.gltf` | High-poly meshes above `lod_required_above_tris` (default `5000` tris) must have a sibling `_LOD1`/`_lod1` file in the same directory or an `MSFT_lod` glTF node |
 | `mesh/triangle-budget` | `.glb`, `.gltf` | Total and per-mesh triangle counts against budget |
 | `mesh/pivot-offset` | `.glb`, `.gltf` | Root/node translation offset from origin `(0, 0, 0)` |
 | `tex/non-power-of-two` | `.png`, `.jpg`, `.webp`, embedded GLTF | Width and height alignment to powers of two |
@@ -114,6 +115,7 @@ Create `.mesh-budget.toml` at your repository root to commit shared budgets:
 [mesh]
 max_triangles = 15000
 max_pivot_offset = 0.01
+lod_required_above_tris = 5000
 
 [texture]
 require_power_of_two = true

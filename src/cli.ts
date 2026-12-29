@@ -15,6 +15,7 @@ Options:
   --format <type>            Output format: text | json | github (default: text)
   --max-tris <n>             Max triangles per GLB/GLTF mesh (default: 15000)
   --max-pivot-offset <m>     Max root node translation offset in meters (default: 0.01)
+  --lod-required-above-tris <n>  Min triangles to require sibling LODs (default: 5000)
   --pow2 / --no-pow2         Require power-of-two texture dimensions (default: true)
   --max-tex-vram-mb <mb>     Max estimated VRAM MB per texture (default: 4.0)
   --max-vram-mb <mb>         Max total estimated texture VRAM MB (default: 64.0)
