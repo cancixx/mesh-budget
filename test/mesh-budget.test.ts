@@ -241,6 +241,58 @@ describe('config & TOML parser', () => {
 });
 
 describe('GLB & GLTF parser', () => {
+  it('checks TRS scale on child nodes only when enabled', () => {
+    const glb = buildGlb({
+      asset: { version: '2.0' },
+      nodes: [
+        { children: [1, 2, 3, 4], scale: [1, 1, 1] },
+        { scale: [1.00001, 1, 1] },
+        { scale: [2, 2, 2] },
+        { scale: [1, 1.5, 1] },
+        { scale: [-1, 1, 1] },
+      ],
+    });
+    assert.equal(lintGltfBuffer('a.glb', glb, true, DEFAULT_CONFIG).status, 'pass');
+    const mesh = { ...DEFAULT_CONFIG.mesh, check_non_uniform_scale: true, max_aspect_ratio: 1.5 };
+    const report = lintGltfBuffer('a.glb', glb, true, { ...DEFAULT_CONFIG, mesh });
+    assert.deepEqual(report.findings.map(f => f.severity), ['warn', 'warn', 'fail']);
+    assert.match(report.findings[2].message, /node 4.*mirrored/);
+
+    const strict = { ...mesh, allow_uniform_scale: true, max_aspect_ratio: 1.4 };
+    const filtered = lintGltfBuffer('a.glb', glb, true, { ...DEFAULT_CONFIG, mesh: strict });
+    assert.deepEqual(filtered.findings.map(f => f.severity), ['fail', 'fail']);
+    assert.match(filtered.findings[0].message, /node 3.*ratio/);
+  });
+
+  it('distinguishes rotation, reflection and collapsed axes in column-major matrices', () => {
+    const matrix = (x: number, y: number) => [0, x, 0, 0, -y, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const nodes = [matrix(1, 1), matrix(-1, 1), matrix(2, 1), matrix(1, 0)].map(matrix => ({ matrix }));
+    const doc = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, nodes }));
+    const mesh = { ...DEFAULT_CONFIG.mesh, check_non_uniform_scale: true, max_aspect_ratio: 2 };
+    const report = lintGltfBuffer('a.gltf', doc, false, { ...DEFAULT_CONFIG, mesh });
+    assert.deepEqual(report.findings.map(f => f.severity), ['fail', 'warn', 'fail']);
+    assert.ok(report.findings.every(f => f.rule === 'mesh/non-uniform-scale'));
+    assert.match(report.findings[0].message, /node 1.*mirrored/);
+  });
+
+  it('loads scale settings from TOML and overrides the limit from the CLI', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scale-'));
+    try {
+      writeFileSync(join(dir, '.mesh-budget.toml'),
+        '[mesh]\ncheck_non_uniform_scale = true\nallow_uniform_scale = true\nmax_aspect_ratio = 4\n');
+      const fromFile = loadConfig({ targetDir: dir });
+      assert.equal(fromFile.mesh.check_non_uniform_scale, true);
+      assert.equal(fromFile.mesh.allow_uniform_scale, true);
+      assert.equal(fromFile.mesh.max_aspect_ratio, 4);
+      const { overrides } = parseCliArgs(['check', dir, '--check-scale', '--allow-uniform-scale', '--max-aspect-ratio', '3']);
+      assert.deepEqual(overrides, { checkScale: true, allowUniformScale: true, maxAspectRatio: 3 });
+      assert.equal(loadConfig({ targetDir: dir, overrides }).mesh.max_aspect_ratio, 3);
+      assert.throws(() => loadConfig({ overrides: { maxAspectRatio: 0.9 } }), /at least 1/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('passes valid GLB within triangle and pivot budgets', () => {
     const glb = buildGlb({
       asset: { version: '2.0' },

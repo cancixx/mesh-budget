@@ -3,6 +3,7 @@ export type Severity = 'fail' | 'warn';
 export type RuleId =
   | 'mesh/triangle-budget'
   | 'mesh/pivot-offset'
+  | 'mesh/non-uniform-scale'
   | 'mesh/missing-lod'
   | 'tex/non-power-of-two'
   | 'tex/vram-budget'
@@ -16,6 +17,9 @@ export type AssetKind = 'mesh' | 'texture' | 'audio';
 export interface MeshBudget {
   max_triangles: number;
   max_pivot_offset: number;
+  check_non_uniform_scale?: boolean;
+  allow_uniform_scale?: boolean;
+  max_aspect_ratio?: number;
   lod_required_above_tris: number;
 }
 

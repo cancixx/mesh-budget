@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Opt-in `mesh/non-uniform-scale` rule for node transforms in GLB and glTF, with CLI and TOML settings.
 - `mesh/missing-lod` rule: flags high-polygon meshes (triangles above `lod_required_above_tris`, default `5000`) that lack a sibling `_LOD1`/`_lod1` file in the same directory or an `MSFT_lod` extension (declared via `extensionsUsed` or attached to a node) in glTF JSON; skips `_LOD1`/`_LOD2`/`_LOD3` assets themselves
 - `mesh.lod_required_above_tris` config option and `--lod-required-above-tris` CLI flag
 

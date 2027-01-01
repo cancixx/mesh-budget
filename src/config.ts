@@ -8,6 +8,9 @@ export const DEFAULT_CONFIG: BudgetConfig = {
   mesh: {
     max_triangles: 15000,
     max_pivot_offset: 0.01,
+    check_non_uniform_scale: false,
+    allow_uniform_scale: false,
+    max_aspect_ratio: 2,
     lod_required_above_tris: 5000,
   },
   texture: {
@@ -25,6 +28,9 @@ export const DEFAULT_CONFIG: BudgetConfig = {
 export interface ConfigOverrides {
   maxTris?: number;
   maxPivotOffset?: number;
+  checkScale?: boolean;
+  allowUniformScale?: boolean;
+  maxAspectRatio?: number;
   lodRequiredAboveTris?: number;
   pow2?: boolean;
   maxTexVramMb?: number;
@@ -146,6 +152,9 @@ export function loadConfig(options: {
     if (toml.mesh) {
       if (typeof toml.mesh.max_triangles === 'number') config.mesh.max_triangles = toml.mesh.max_triangles;
       if (typeof toml.mesh.max_pivot_offset === 'number') config.mesh.max_pivot_offset = toml.mesh.max_pivot_offset;
+      if (typeof toml.mesh.check_non_uniform_scale === 'boolean') config.mesh.check_non_uniform_scale = toml.mesh.check_non_uniform_scale;
+      if (typeof toml.mesh.allow_uniform_scale === 'boolean') config.mesh.allow_uniform_scale = toml.mesh.allow_uniform_scale;
+      if (typeof toml.mesh.max_aspect_ratio === 'number') config.mesh.max_aspect_ratio = toml.mesh.max_aspect_ratio;
       if (typeof toml.mesh.lod_required_above_tris === 'number') {
         config.mesh.lod_required_above_tris = toml.mesh.lod_required_above_tris;
       }
@@ -172,6 +181,9 @@ export function loadConfig(options: {
   if (ov) {
     if (ov.maxTris !== undefined) config.mesh.max_triangles = ov.maxTris;
     if (ov.maxPivotOffset !== undefined) config.mesh.max_pivot_offset = ov.maxPivotOffset;
+    if (ov.checkScale !== undefined) config.mesh.check_non_uniform_scale = ov.checkScale;
+    if (ov.allowUniformScale !== undefined) config.mesh.allow_uniform_scale = ov.allowUniformScale;
+    if (ov.maxAspectRatio !== undefined) config.mesh.max_aspect_ratio = ov.maxAspectRatio;
     if (ov.lodRequiredAboveTris !== undefined) {
       config.mesh.lod_required_above_tris = ov.lodRequiredAboveTris;
     }
@@ -183,6 +195,9 @@ export function loadConfig(options: {
     if (ov.mono !== undefined) config.audio.require_mono = ov.mono;
   }
 
+  if (config.mesh.max_aspect_ratio !== undefined && config.mesh.max_aspect_ratio < 1) {
+    throw new Error('max_aspect_ratio must be at least 1');
+  }
   return config;
 }
 
@@ -225,6 +240,15 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
         break;
       case '--max-pivot-offset':
         overrides.maxPivotOffset = parseNumberFlag(arg, argv[++idx]);
+        break;
+      case '--check-scale':
+        overrides.checkScale = true;
+        break;
+      case '--allow-uniform-scale':
+        overrides.allowUniformScale = true;
+        break;
+      case '--max-aspect-ratio':
+        overrides.maxAspectRatio = parseNumberFlag(arg, argv[++idx]);
         break;
       case '--lod-required-above-tris':
         overrides.lodRequiredAboveTris = parseNumberFlag(arg, argv[++idx]);

@@ -105,9 +105,12 @@ mesh-budget check ./assets --format json
 | `mesh/missing-lod` | `.glb`, `.gltf` | High-poly meshes above `lod_required_above_tris` (default `5000` tris) must have a sibling `_LOD1`/`_lod1` file in the same directory or an `MSFT_lod` glTF node |
 | `mesh/triangle-budget` | `.glb`, `.gltf` | Total and per-mesh triangle counts against budget |
 | `mesh/pivot-offset` | `.glb`, `.gltf` | Root/node translation offset from origin `(0, 0, 0)` |
+| `mesh/non-uniform-scale` | `.glb`, `.gltf` | Local node scale and mirrored transforms (opt-in) |
 | `tex/non-power-of-two` | `.png`, `.jpg`, `.webp`, embedded GLTF | Width and height alignment to powers of two |
 | `tex/vram-budget` | `.png`, `.jpg`, `.webp`, embedded GLTF | Estimated uncompressed GPU VRAM footprint per texture and total |
 | `audio/wav-spec` | `.wav` | Sample rate, bit depth, and channel count (mono/stereo) |
+
+Use `--check-scale` to inspect every node, including children. The rule reads local TRS or matrix transforms, not world transforms. It warns when an axis differs from unit length by more than `0.0001`. Use `--allow-uniform-scale` to skip warnings for uniformly scaled assets. Mirrored transforms, collapsed axes and scale ratios above `--max-aspect-ratio` (longest axis divided by shortest, default `2`) still fail.
 
 Create `.mesh-budget.toml` at your repository root to commit shared budgets:
 
@@ -115,6 +118,9 @@ Create `.mesh-budget.toml` at your repository root to commit shared budgets:
 [mesh]
 max_triangles = 15000
 max_pivot_offset = 0.01
+check_non_uniform_scale = false
+allow_uniform_scale = false
+max_aspect_ratio = 2
 lod_required_above_tris = 5000
 
 [texture]

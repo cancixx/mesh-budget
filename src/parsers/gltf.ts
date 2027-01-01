@@ -1,5 +1,6 @@
 import { basename, dirname, extname } from 'node:path';
 import type { AssetReport, BudgetConfig, Finding } from '../types.js';
+import { checkNodeScale } from '../rules/node-scale.js';
 import { evaluateImageFindings, parseImageBuffer } from './image.js';
 
 const GLB_MAGIC = 0x46546c67; // "glTF" little-endian
@@ -26,6 +27,7 @@ interface GltfNode {
   children?: number[];
   translation?: [number, number, number];
   matrix?: number[];
+  scale?: [number, number, number];
   extensions?: Record<string, unknown>;
 }
 
@@ -65,6 +67,7 @@ export interface GltfParsed {
   worstPivotNodeName?: string;
   embeddedVramMb: number;
   embeddedImageFindings: Finding[];
+  scaleFindings?: Finding[];
   hasMsftLod: boolean;
 }
 
@@ -256,6 +259,7 @@ export function parseGltfBuffer(
     worstPivotNodeName,
     embeddedVramMb,
     embeddedImageFindings,
+    ...(config.mesh.check_non_uniform_scale ? { scaleFindings: checkNodeScale(nodes, config.mesh) } : {}),
     hasMsftLod: usesMsftLodExtension || hasNodeMsftLod,
   };
 }
@@ -308,6 +312,8 @@ export function lintGltfBuffer(
       });
     }
 
+    if (parsed.scaleFindings) findings.push(...parsed.scaleFindings);
+
     if (
       !selfIsLod &&
       parsed.triangles > config.mesh.lod_required_above_tris &&
@@ -320,7 +326,6 @@ export function lintGltfBuffer(
         message: `${parsed.triangles.toLocaleString('en-US')} tris has no LOD1 sibling or MSFT_lod node`,
       });
     }
-
     findings.push(...parsed.embeddedImageFindings);
 
     return {
