@@ -8,7 +8,7 @@ Engine-agnostic CLI and CI asset linter for Godot, Unity, Blender, and Three.js 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > [!NOTE]
-> **Status (`v0.1.0`, early alpha):** Core `.glb`/`.gltf` geometry & pivot checks, texture dimension/VRAM checks, and `.wav` spec checks are active under the [MIT License](LICENSE). Engine-specific metadata rules (`.tscn`, `.meta`) are planned; see [CHANGELOG.md](CHANGELOG.md) for current scope.
+> **Status (`v0.2.0`, early alpha):** Core `.glb`/`.gltf` geometry & pivot checks, LOD & non-uniform scale checks, texture dimension/VRAM checks, and `.wav` spec checks are active under the [MIT License](LICENSE). Engine-specific metadata rules (`.tscn`, `.meta`) are planned; see [CHANGELOG.md](CHANGELOG.md) for current scope.
 
 ## Quickstart
 
@@ -21,7 +21,7 @@ mesh-budget check ./assets --max-tris 15000 --max-vram-mb 64 --pow2
 Example output:
 
 ```text
-mesh-budget v0.1.0 — scanning ./assets (14 files)
+mesh-budget v0.2.0 — scanning ./assets (14 files)
 
 FAIL  characters/hero.glb
       [mesh/triangle-budget] 24,812 tris exceeds max 15,000
@@ -68,7 +68,7 @@ npm install --save-dev mesh-budget
 
 ```bash
 mesh-budget --version
-# mesh-budget 0.1.0
+# mesh-budget 0.2.0
 ```
 
 ## Common Invocations
@@ -91,7 +91,7 @@ mesh-budget check ./assets --format json
 > Add `mesh-budget` to GitHub Actions using the bundled composite action (`action.yml`) or `npx`:
 >
 > ```yaml
-> - uses: cancixx/mesh-budget@v0.1.0
+> - uses: cancixx/mesh-budget@v0.2.0
 >   with:
 >     path: ./assets
 >     config: .mesh-budget.toml

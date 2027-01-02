@@ -1,6 +1,6 @@
 {
   "name": "mesh-budget",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Engine-agnostic CLI & CI asset linter for Godot, Unity, Blender, and Three.js projects — inspects GLB/GLTF triangles, pivots, PNG VRAM/NPOT, and WAV audio specs with zero runtime dependencies.",
   "license": "MIT",
   "type": "module",

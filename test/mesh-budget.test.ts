@@ -638,7 +638,7 @@ require_mono = true
       // Execute compiled CLI binary via node
       const cliJs = resolve('dist/cli.js');
       const versionOut = execFileSync(process.execPath, [cliJs, '--version'], { encoding: 'utf8' });
-      assert.equal(versionOut.trim(), 'mesh-budget 0.1.0');
+      assert.equal(versionOut.trim(), 'mesh-budget 0.2.0');
 
       let cliExitCode = 0;
       let cliJsonStdout = '';
